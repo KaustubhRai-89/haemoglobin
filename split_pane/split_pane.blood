@@ -2,7 +2,7 @@ namespace haemoglobin.split_pane
 
 /// Configuration for the split pane widget.
 @derive(Copy, Eq) pub struct SplitPaneConfig {
-    min_left: f32 = 120.0
+    min_left: f32 = 220.0
     max_left: f32 = 520.0
     step: f32 = 40.0
     default_left: f32 = 300.0

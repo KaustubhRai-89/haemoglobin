@@ -1,0 +1,49 @@
+namespace haemoglobin.split_pane
+
+/// Configuration for the split pane widget.
+@derive(Copy, Eq) pub struct SplitPaneConfig {
+    min_left: f32 = 120.0
+    max_left: f32 = 520.0
+    step: f32 = 40.0
+    default_left: f32 = 300.0
+}
+
+pub fn SplitPaneConfig.new() -> SplitPaneConfig { SplitPaneConfig {} }
+
+/// Clamps a width value to the configured bounds.
+pub fn clamp_width(width: f32, config: SplitPaneConfig) -> f32 {
+    if width < config.min_left { config.min_left } else if width > config.max_left { config.max_left } else { width }
+}
+
+/// Reusable split pane widget that reports events through callbacks.
+pub fn split_pane<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    left_width: f32,
+    config: SplitPaneConfig,
+    on_widen: |()| -> Msg,
+    on_narrow: |()| -> Msg,
+    on_reset: |()| -> Msg,
+) {
+    v.row(key, ui.Box { h: .Fill, gap: 0.0 }) { mut v =>
+        v.col("left", ui.Box { w: .Fixed { pt: left_width }, h: .Fill, gap: 12.0, pad: ui.Insets.all(16.0) }) { mut v =>
+            let heading_st = v.style(ui.Style {})
+            v.text("title", "Left Panel", heading_st)
+            let info_st = v.style(ui.Style {})
+            v.text("info", "This panel can be resized", info_st)
+            v.row("controls", ui.Box { gap: 8.0 }) { mut v =>
+                ui.kit.button(mut v, "narrow", "Narrow", ui.kit.ButtonStyle { kind: .Secondary, size: .Md }, .Dark, on_narrow(()))
+                ui.kit.button(mut v, "widen", "Widen", ui.kit.ButtonStyle { kind: .Primary, size: .Md }, .Dark, on_widen(()))
+                ui.kit.button(mut v, "reset", "Reset", ui.kit.ButtonStyle { kind: .Ghost, size: .Md }, .Dark, on_reset(()))
+            }
+        }
+        let div_st = v.style(ui.Style {})
+        v.rect("divider", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: div_st })
+        v.col("right", ui.Box { w: .Fill, h: .Fill, gap: 12.0, pad: ui.Insets.all(16.0) }) { mut v =>
+            let heading_st = v.style(ui.Style {})
+            v.text("title", "Right Panel", heading_st)
+            let info_st = v.style(ui.Style {})
+            v.text("info", "This panel fills remaining space", info_st)
+        }
+    }
+}

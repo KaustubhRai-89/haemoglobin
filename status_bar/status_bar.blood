@@ -1,0 +1,66 @@
+namespace haemoglobin.status_bar
+
+/// Visual state for the status bar component.
+@derive(Copy, Eq)
+pub enum Status { Ready, Working, Failed }
+
+/// Data displayed by the status bar.
+pub struct StatusBarData {
+    pub action_count: u64
+    pub action_label: str
+}
+
+/// Current state displayed by the status bar.
+@derive(Copy, Eq)
+pub struct StatusBarState {
+    pub status: Status
+}
+
+/// Creates status bar display data.
+pub fn StatusBarData.new(action_count: u64, move action_label: str) -> StatusBarData {
+    StatusBarData { action_count, action_label }
+}
+
+/// Creates status bar state.
+pub fn StatusBarState.new(status: Status) -> StatusBarState {
+    StatusBarState { status }
+}
+
+/// Returns the display label for a [[Status]].
+pub fn status_label(status: Status) -> str {
+    match status {
+        Status.Ready => "Ready"
+        Status.Working => "Working"
+        Status.Failed => "Failed"
+    }
+}
+
+/// Advances a [[Status]] to its next value in the cycle.
+pub fn next_status(status: Status) -> Status {
+    match status {
+        Status.Ready => Status.Working
+        Status.Working => Status.Failed
+        Status.Failed => Status.Ready
+    }
+}
+
+/// Renders a reusable status bar row with a badge, counter, and action button.
+pub fn status_bar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    data: StatusBarData,
+    state: StatusBarState,
+    pick: |u64| -> Msg,
+) {
+    v.row(key, ui.Box { gap: 8.0, pad: ui.Insets.xy(12.0, 6.0), align: .Center, justify: .SpaceBetween }) { mut v =>
+        let tone = match state.status {
+            Status.Ready => ui.kit.BadgeTone.Ok
+            Status.Working => ui.kit.BadgeTone.Accent
+            Status.Failed => ui.kit.BadgeTone.Danger
+        }
+        ui.kit.badge(mut v, "status", status_label(state.status), tone, .Dark)
+        let count_text = "Actions: ${data.action_count}"
+        ui.kit.badge(mut v, "count", count_text, .Neutral, .Dark)
+        ui.kit.button(mut v, "action", data.action_label, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Dark, pick(data.action_count))
+    }
+}

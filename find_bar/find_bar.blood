@@ -1,0 +1,72 @@
+namespace haemoglobin.find_bar
+
+/// State for the reusable find bar widget.
+pub struct FindState {
+    query: str = ""
+    current: u64 = 0u64
+    match_count: u64 = 0u64
+    open: bool = true
+}
+
+pub fn FindState.new() -> FindState { FindState {} }
+
+pub fn count_matches(haystack: view str, query: view str) -> u64 {
+    if query.len() == 0u64 { return 0u64 }
+    let hlen = haystack.len()
+    let qlen = query.len()
+    loop (pos: u64 = 0u64, count: u64 = 0u64) {
+        if pos + qlen > hlen { break count }
+        if haystack[pos..pos + qlen] == query {
+            continue(pos + qlen, count + 1u64)
+        }
+        continue(pos + 1u64, count)
+    }
+}
+
+pub fn matching_lines(haystack: view str, query: view str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    if query.len() == 0u64 { return out }
+    let len = haystack.len()
+    loop (start: u64 = 0u64) {
+        if start >= len { break }
+        let end = start
+        loop {
+            if end >= len { break }
+            if haystack[end..end + 1u64] == "\n" { break }
+            end += 1u64
+        }
+        let line = haystack[start..end]
+        if count_matches(line, query) > 0u64 {
+            out.push(line.clone())
+        }
+        start = end + 1u64
+        continue(start)
+    }
+    out
+}
+
+/// Renders a reusable find bar widget.
+pub fn find_bar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    s: FindState,
+    changed: |move str| -> Msg,
+    prev: || -> Msg,
+    next: || -> Msg,
+    close: || -> Msg,
+) {
+    if !s.open { return }
+    v.row(key, ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        v.field("q", "Find", s.query, ui.FieldSpec {}, changed)
+        ui.kit.button(mut v, "prev", "Prev", ui.kit.ButtonStyle {}, .Dark, prev())
+        ui.kit.button(mut v, "next", "Next", ui.kit.ButtonStyle {}, .Dark, next())
+        let label = if s.match_count > 0u64 {
+            "${s.current + 1u64}/${s.match_count}"
+        } else {
+            "0/0"
+        }
+        let st = v.style(ui.Style { font: ui.Font.aligned(13.0, ui.FACE_MEDIUM, .Left) })
+        v.text_box("count", label, .Hug, .Hug, st)
+        ui.kit.button(mut v, "close", "Close", ui.kit.ButtonStyle {}, .Dark, close())
+    }
+}

@@ -1,0 +1,137 @@
+namespace haemoglobin.tree_view
+
+/// A single row in a tree view.
+pub struct TreeRow {
+    pub id: u64,
+    pub parent: Option<u64>,
+    pub label: str,
+    pub expanded: bool,
+}
+
+/// State for a tree view widget.
+pub struct TreeState {
+    pub rows: Vec<TreeRow>,
+    pub selected: u64,
+}
+
+/// Constructs a new tree row.
+pub fn TreeRow.new(id: u64, parent: Option<u64>, move label: str, expanded: bool) -> TreeRow {
+    TreeRow { id, parent, label, expanded }
+}
+
+/// Constructs a new tree state from rows.
+pub fn TreeState.new(move rows: Vec<TreeRow>) -> TreeState {
+    let selected = if rows.len() > 0u64 { rows[0].id } else { 0u64 }
+    TreeState { rows, selected }
+}
+
+fn TreeState.row_index(ts: TreeState, id: u64) -> Option<u64> {
+    for i in 0..ts.rows.len() {
+        if ts.rows[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+fn TreeState.is_visible(ts: TreeState, row: TreeRow) -> bool {
+    let cur = row.parent
+    loop {
+        if cur is .None { break true }
+        if cur is .Some(pid) {
+            if ts.row_index(pid) is .Some(idx) {
+                let parent = ts.rows[idx]
+                if !parent.expanded { break false }
+                cur = parent.parent
+            } else {
+                break false
+            }
+        }
+    }
+}
+
+fn TreeState.visible_ids(ts: TreeState) -> Vec<u64> {
+    let visible: Vec<u64> = []
+    for row in ts.rows {
+        if ts.is_visible(row) { visible.push(row.id) }
+    }
+    visible
+}
+
+fn TreeState.move_selection(mut ts: TreeState, up: bool) {
+    let visible = ts.visible_ids()
+    if visible.len() == 0u64 { return }
+    let pos: u64 = 0u64
+    for i in 0..visible.len() {
+        if visible[i] == ts.selected {
+            pos = i
+            break
+        }
+    }
+    if up {
+        if pos > 0u64 { ts.selected = visible[pos - 1u64] }
+    } else {
+        let next = pos + 1u64
+        if next < visible.len() { ts.selected = visible[next] }
+    }
+}
+
+fn TreeState.activate(mut ts: TreeState, id: u64) {
+    ts.selected = id
+    if ts.row_index(id) is .Some(idx) {
+        let expanded = ts.rows[idx].expanded
+        ts.rows[idx].expanded = !expanded
+    }
+}
+
+pub fn TreeState.handle_key(mut ts: TreeState, key: str) -> bool {
+    if key == "ArrowUp" || key == "Up" {
+        ts.move_selection(true)
+        return true
+    }
+    if key == "ArrowDown" || key == "Down" {
+        ts.move_selection(false)
+        return true
+    }
+    if key == "Enter" || key == " " {
+        ts.activate(ts.selected)
+        return true
+    }
+    false
+}
+
+fn display_label(tree: TreeState, row: TreeRow, selected: bool) -> str {
+    let label = ""
+    if selected { label.push("> ") } else { label.push("  ") }
+    let depth: u64 = 0u64
+    let cur = row.parent
+    while cur is .Some(pid) {
+        depth = depth + 1u64
+        if tree.row_index(pid) is .Some(pidx) {
+            cur = tree.rows[pidx].parent
+        } else {
+            cur = .None
+        }
+    }
+    let i: u64 = 0u64
+    while i < depth {
+        label.push("  ")
+        i = i + 1u64
+    }
+    label.push(row.label)
+    label
+}
+
+/// Renders a reusable tree view widget reporting events through callbacks.
+pub fn tree_view<Msg>(mut v: ui.View<Msg>, key: str, tree: TreeState, pick: |u64| -> Msg) {
+    v.col(key, ui.Box { gap: 4.0 }.with_pad_all(12.0)) { mut v =>
+        for id in tree.visible_ids() {
+            if tree.row_index(id) is .Some(idx) {
+                let row = tree.rows[idx]
+                let rkey = "row_${id}"
+                let label = display_label(tree, row, row.id == tree.selected)
+                v.row(rkey, ui.Box { gap: 4.0 }) { mut v =>
+                    v.button(rkey, label, pick(row.id))
+                }
+            }
+        }
+    }
+}

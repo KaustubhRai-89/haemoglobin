@@ -1,0 +1,29 @@
+namespace haemoglobin.virtual_list
+
+@derive(Copy, Eq) pub struct VisibleRange { first: u64 = 0u64, end: u64 = 0u64 }
+
+pub fn visible_range(total_rows: u64, row_height: f64, viewport_height: f64, overscan: u64, scroll_y: f64) -> VisibleRange {
+    if total_rows == 0u64 { return VisibleRange {} }
+    let rh: f64 = if row_height > 0.0 { row_height } else { 1.0 }
+    let raw_first: u64 = (scroll_y / rh).to_u64()
+    let first: u64 = if raw_first >= total_rows { total_rows - 1u64 } else { raw_first }
+    let core_end_raw: u64 = ((scroll_y + viewport_height) / rh).to_u64()
+    let core_end: u64 = if core_end_raw > total_rows { total_rows } else { core_end_raw }
+    let start: u64 = if first >= overscan { first - overscan } else { 0u64 }
+    let expanded_end: u64 = core_end + overscan
+    let end: u64 = if expanded_end > total_rows { total_rows } else { expanded_end }
+    VisibleRange { first: start, end }
+}
+
+pub fn virtual_list<Msg>(mut v: ui.View<Msg>, key: str, total_rows: u64, row_height: f64, viewport_height: f64, overscan: u64, scroll_y: f64, pick: |u64| -> Msg) {
+    let vr: VisibleRange = visible_range(total_rows, row_height, viewport_height, overscan, scroll_y)
+    v.scroll(key, ui.Box { h: .Fill }) { mut v =>
+        v.col("items", ui.Box {}) { mut v =>
+            loop (i: u64 = vr.first) {
+                if i >= vr.end { break }
+                ui.kit.button(mut v, "row_$i", "Row $i", ui.kit.ButtonStyle {}, .Dark, pick(i))
+                continue(i + 1u64)
+            }
+        }
+    }
+}

@@ -1,0 +1,87 @@
+namespace haemoglobin.data_table
+
+@derive(Copy, Eq) pub enum Dir { Asc, Desc }
+@derive(Copy) pub struct TableState {
+    sort_col: u64 = 0u64,
+    dir: Dir = .Asc,
+    focus: u64 = 0u64,
+}
+pub struct Row {
+    id: u64,
+    name: str,
+    score: u64,
+}
+pub fn Row.new(id: u64, name: str, score: u64) -> Row {
+    Row { id, name: name.clone(), score }
+}
+pub fn cmp_rows(a: view Row, b: view Row, col: u64, dir: Dir) -> i64 {
+    let result: i64 = if col == 0u64 {
+        if a.id < b.id { -1i64 } else { if a.id > b.id { 1i64 } else { 0i64 } }
+    } else if col == 1u64 {
+        if a.name < b.name { -1i64 } else { if a.name > b.name { 1i64 } else { 0i64 } }
+    } else {
+        if a.score < b.score { -1i64 } else { if a.score > b.score { 1i64 } else { 0i64 } }
+    }
+    if dir == .Desc { -result } else { result }
+}
+pub fn bubble_sort(mut rows: Vec<Row>, col: u64, dir: Dir) {
+    let count = rows.len()
+    loop (i: u64 = 0u64) {
+        if i >= count { break }
+        loop (j: u64 = 0u64) {
+            if j + 1u64 >= count - i { break }
+            if cmp_rows(rows[j], rows[j + 1u64], col, dir) > 0i64 {
+                let tmp = rows[j].clone()
+                rows[j] = rows[j + 1u64].clone()
+                rows[j + 1u64] = tmp
+            }
+            continue(j + 1u64)
+        }
+        continue(i + 1u64)
+    }
+}
+/// Renders a sortable data table widget.
+pub fn data_table<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    mut rows: Vec<Row>,
+    state: TableState,
+    sort: |u64| -> Msg,
+    up: || -> Msg,
+    down: || -> Msg,
+) {
+    bubble_sort(mut rows, state.sort_col, state.dir)
+    let header_style = v.style(ui.Style.plain().with_bg(ui.Color.from_rgb(0x333333u32, 1.0)))
+    let cell_style = v.style(ui.Style.plain())
+    let selected_style = v.style(ui.Style.plain().with_bg(ui.Color.from_rgb(0x555555u32, 1.0)))
+    let id_label = if state.sort_col == 0u64 {
+        if state.dir == .Asc { "ID ^" } else { "ID v" }
+    } else { "ID" }
+    let name_label = if state.sort_col == 1u64 {
+        if state.dir == .Asc { "Name ^" } else { "Name v" }
+    } else { "Name" }
+    let score_label = if state.sort_col == 2u64 {
+        if state.dir == .Asc { "Score ^" } else { "Score v" }
+    } else { "Score" }
+    v.col(key, ui.Box { gap: 2.0, style: header_style }) { mut v =>
+        v.row("header", ui.Box { gap: 16.0 }) { mut v =>
+            ui.kit.button(mut v, "sort-id", id_label, ui.kit.ButtonStyle { kind: .Ghost }, .Dark, sort(0u64))
+            ui.kit.button(mut v, "sort-name", name_label, ui.kit.ButtonStyle { kind: .Ghost }, .Dark, sort(1u64))
+            ui.kit.button(mut v, "sort-score", score_label, ui.kit.ButtonStyle { kind: .Ghost }, .Dark, sort(2u64))
+        }
+        let count = rows.len()
+        loop (i: u64 = 0u64) {
+            if i >= count { break }
+            let row = rows[i]
+            let style = if i == state.focus { selected_style } else { cell_style }
+            v.row_ix(i, ui.Box { gap: 16.0, style }) { mut v =>
+                v.text_box("id", "${row.id}", .Fixed { pt: 60.0 }, .Hug, cell_style)
+                v.text_box("name", row.name.clone(), .Fixed { pt: 120.0 }, .Hug, cell_style)
+                v.text_box("score", "${row.score}", .Fixed { pt: 60.0 }, .Hug, cell_style)
+            }
+            continue(i + 1u64)
+        }
+    }
+    v.on_key(ui.KeyIn.Up, ui.Mods {}, up())
+    v.on_key(ui.KeyIn.Down, ui.Mods {}, down())
+}

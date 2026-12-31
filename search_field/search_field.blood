@@ -1,0 +1,63 @@
+namespace haemoglobin.search_field
+
+/// Configuration for the search field component.
+@derive(Copy)
+pub struct SearchConfig {
+    gap: f32 = 4.0
+}
+/// Reusable search field widget that filters items and reports selection.
+pub fn search_field<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    query: str,
+    items: [str],
+    sel: u64,
+    open: bool,
+    config: SearchConfig,
+    on_query: |move str| -> Msg,
+    on_select: |u64| -> Msg,
+) {
+    v.col(key, ui.Box { gap: 8.0 }.with_pad_all(16.0)) { mut v =>
+        v.field("q", "Search...", query, ui.FieldSpec {}, { move c =>
+            if c.len() > 0 {
+                on_query(c.clone())
+            } else {
+                on_query("")
+            }
+        })
+        if open {
+            let filtered = filter_items(query, items)
+            v.col("suggestions", ui.Box { gap: config.gap }) { mut v =>
+                loop (i: u64 = 0) {
+                    if i >= filtered.len() { break }
+                    let label = filtered[i]
+                    let item_key = "item_$i"
+                    let is_sel = i == sel
+                    let style = if is_sel {
+                        v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x333333u32, 1.0)) })
+                    } else {
+                        v.style(ui.Style {})
+                    }
+                    v.row(item_key, ui.Box { style, w: .Fill, h: .Hug }.with_pad_all(4.0)) { mut v =>
+                        v.text_box("label", label, .Fill, .Hug, v.style(ui.Style {}))
+                    }
+                    v.on_click(on_select(i))
+                    continue(i + 1)
+                }
+            }
+        }
+    }
+}
+/// Pure helper to filter items by prefix match.
+pub fn filter_items(query: view str, items: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    if query.len() == 0 { return out }
+    for item in items {
+        if item.len() >= query.len() {
+            if item[0..query.len()] == query {
+                out.push(item.clone())
+            }
+        }
+    }
+    out
+}

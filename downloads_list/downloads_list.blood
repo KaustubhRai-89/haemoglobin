@@ -1,0 +1,150 @@
+namespace haemoglobin.downloads_list
+
+/// State for one download row.
+@derive(Copy)
+pub struct DownloadState {
+    pub progress: f32
+    pub canceled: bool
+}
+
+/// Data for one download row.
+pub struct Download {
+    pub name: str
+}
+
+/// State for a collection of downloads.
+pub struct DownloadsState {
+    pub items: Vec<DownloadState>
+}
+
+/// Constructs download data.
+pub fn Download.new(name: str) -> Download {
+    Download { name: name.clone() }
+}
+
+/// Constructs the state of one download.
+pub fn DownloadState.new(progress: f32) -> DownloadState {
+    DownloadState { progress: clamp_progress(progress), canceled: false }
+}
+
+/// Constructs the state of a collection of downloads.
+pub fn DownloadsState.new(items: Vec<DownloadState>) -> DownloadsState {
+    DownloadsState { items: items.clone() }
+}
+
+/// Clamps a progress value to the valid [0.0, 1.0] range.
+pub fn clamp_progress(progress: f32) -> f32 {
+    if progress < 0.0 { 0.0 } else if progress > 1.0 { 1.0 } else { progress }
+}
+
+/// Returns true when the download is finished and not canceled.
+pub fn is_complete(state: DownloadState) -> bool {
+    !state.canceled && state.progress >= 1.0
+}
+
+/// Returns true when the download is still in progress.
+pub fn is_active(state: DownloadState) -> bool {
+    !state.canceled && state.progress < 1.0
+}
+
+/// Advances a download by delta. Canceled downloads are unchanged.
+pub fn advance_state(state: DownloadState, delta: f32) -> DownloadState {
+    if state.canceled {
+        DownloadState { progress: state.progress, canceled: true }
+    } else {
+        DownloadState {
+            progress: clamp_progress(state.progress + delta),
+            canceled: false,
+        }
+    }
+}
+
+/// Cancels an active download. Completed downloads remain unchanged.
+pub fn cancel_state(state: DownloadState) -> DownloadState {
+    if is_complete(state) {
+        DownloadState { progress: state.progress, canceled: false }
+    } else {
+        DownloadState { progress: state.progress, canceled: true }
+    }
+}
+
+/// Returns a display bucket for progress testing.
+pub fn progress_bucket(state: DownloadState) -> u8 {
+    if state.canceled { 255u8 }
+    else if state.progress >= 1.0 { 100u8 }
+    else if state.progress >= 0.75 { 75u8 }
+    else if state.progress >= 0.5 { 50u8 }
+    else if state.progress >= 0.25 { 25u8 }
+    else { 0u8 }
+}
+
+/// Returns a human-readable label for the current state.
+pub fn progress_label(state: DownloadState) -> str {
+    match progress_bucket(state) {
+        255u8 => "Canceled",
+        100u8 => "100%",
+        75u8 => "75%",
+        50u8 => "50%",
+        25u8 => "25%",
+        _ => "0%",
+    }
+}
+
+/// Counts active downloads for a downloads list.
+pub fn downloads_list_active_count(state: DownloadsState) -> u32 {
+    let count: u32 = 0u32
+    for item in state.items {
+        if is_active(item) {
+            count += 1u32
+        }
+    }
+    count
+}
+
+/// Renders a reusable list of downloads and reports row events through callbacks.
+pub fn downloads_list<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    downloads: Vec<Download>,
+    state: DownloadsState,
+    pick_cancel: |u64| -> Msg,
+    pick_advance: |u64| -> Msg,
+    reset: |u64| -> Msg,
+) {
+    v.col(key, ui.Box { gap: 12.0, pad: ui.Insets.all(16.0) }) { mut v =>
+        for i in 0..downloads.len() {
+            let item = state.items[i]
+            v.row("row-${i}", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                let name_st = v.style(ui.Style {})
+                v.text_box("name", downloads[i].name, .Fixed { pt: 120.0 }, .Hug, name_st)
+                ui.kit.progress_bar(mut v, "bar", item.progress, 140.0, .Dark)
+                let pct_st = v.style(ui.Style {})
+                v.text_box("pct", progress_label(item), .Fixed { pt: 48.0 }, .Hug, pct_st)
+                let button_kind = if item.canceled || is_complete(item) {
+                    ui.kit.ButtonKind.Ghost
+                } else {
+                    ui.kit.ButtonKind.Danger
+                }
+                let disabled = item.canceled || is_complete(item)
+                ui.kit.button(
+                    mut v,
+                    "cancel",
+                    "Cancel",
+                    ui.kit.ButtonStyle { kind: button_kind, size: .Sm, disabled },
+                    .Dark,
+                    pick_cancel(i),
+                )
+                v.on_click(pick_advance(i))
+            }
+        }
+        let reset_disabled = downloads_list_active_count(state) == 0u32
+        ui.kit.button(
+            mut v,
+            "reset",
+            "Reset",
+            ui.kit.ButtonStyle { kind: .Secondary, disabled: reset_disabled },
+            .Dark,
+            reset(0u64),
+        )
+    }
+}

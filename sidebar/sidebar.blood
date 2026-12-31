@@ -1,0 +1,86 @@
+namespace haemoglobin.sidebar
+
+/// An item displayed inside a sidebar section.
+pub struct SidebarItem {
+    pub id: u64
+    pub label: str
+}
+
+/// A named, collapsible group of sidebar items.
+pub struct SidebarSection {
+    pub id: u64
+    pub label: str
+    pub items: Vec<SidebarItem>
+}
+
+/// State used by the reusable sidebar component.
+pub struct SidebarState {
+    pub active: u64
+    pub open: Vec<bool>
+}
+
+/// Creates a sidebar item.
+pub fn SidebarItem.new(id: u64, move label: str) -> SidebarItem {
+    SidebarItem { id, label }
+}
+
+/// Creates a sidebar section.
+pub fn SidebarSection.new(id: u64, move label: str, move items: Vec<SidebarItem>) -> SidebarSection {
+    SidebarSection { id, label, items }
+}
+
+/// Creates sidebar state.
+pub fn SidebarState.new(active: u64, move open: Vec<bool>) -> SidebarState {
+    SidebarState { active, open }
+}
+
+/// Selects an item in the sidebar state.
+pub fn SidebarState.select(mut state: SidebarState, id: u64) {
+    state.active = id
+}
+
+/// Opens or closes a section in the sidebar state.
+pub fn SidebarState.toggle(mut state: SidebarState, id: u64) {
+    let is_open = state.open.get(id) ?? false
+    state.open[id] = !is_open
+}
+
+/// Draws a reusable collapsible sidebar.
+/// Sections and their items are supplied by the caller. Selection and section
+/// changes are reported through the `pick` and `toggle` callbacks.
+pub fn sidebar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    sections: [SidebarSection],
+    state: SidebarState,
+    pick: |u64| -> Msg,
+    toggle: |u64| -> Msg,
+) {
+    v.col(key, ui.Box { gap: 4.0, w: .Fixed { pt: 160.0 } }) { mut v =>
+        for section in sections {
+            let is_open = state.open.get(section.id) ?? false
+            let heading = if is_open { "- ${section.label}" } else { "+ ${section.label}" }
+            ui.kit.button(
+                mut v,
+                "${key}.section.${section.id}",
+                heading,
+                ui.kit.ButtonStyle { kind: ui.kit.ButtonKind.Ghost, fill: true },
+                .Dark,
+                toggle(section.id),
+            )
+            if is_open {
+                for item in section.items {
+                    let kind = if state.active == item.id { ui.kit.ButtonKind.Primary } else { ui.kit.ButtonKind.Ghost }
+                    ui.kit.button(
+                        mut v,
+                        "${key}.item.${item.id}",
+                        "  ${item.label}",
+                        ui.kit.ButtonStyle { kind },
+                        .Dark,
+                        pick(item.id),
+                    )
+                }
+            }
+        }
+    }
+}

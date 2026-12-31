@@ -1,71 +1,196 @@
 namespace haemoglobin.command_palette
 
-/// A command shown in the palette.
-@derive(Eq)
+/// A command entry for the palette.
 pub struct Command {
-    pub id: u64
+    pub id: str
     pub label: str
-    pub desc: str
+    pub detail: str = ""
 }
 
-pub fn Command.new(id: u64, move label: str, move desc: str) -> Command {
-    Command { id, label, desc }
+/// Builds a new command.
+pub fn Command.new(id: str, label: str, detail: str) -> Command {
+    Command { id: id.clone(), label: label.clone(), detail: detail.clone() }
 }
 
-/// Result of applying a message to the palette state.
-@derive(Copy, Eq)
-pub enum PaletteAction {
-    None
-    Ran
+fn lower_ascii_byte(b: u8) -> u8 {
+    if b >= 65u8 && b <= 90u8 { b + 32u8 } else { b }
 }
 
-/// Tracks open/selected/run state for the palette.
-@derive(Copy)
-pub struct PaletteState {
-    pub open: bool
-    pub selected: u64
-    pub last_run: u64
+fn byte_at(s: str, i: u64) -> u8 {
+    s.byte(i)
 }
 
-pub fn PaletteState.new() -> PaletteState {
-    PaletteState { open: true, selected: 0u64, last_run: 0u64 }
-}
-
-/// Applies a message to the palette state and returns the action taken.
-pub fn palette_apply<Msg: Eq>(mut s: PaletteState, move msg: Msg, cmds: [Command], pick: |u64| -> Msg, confirm: |u64| -> Msg) -> PaletteAction {
-    let n = cmds.len()
-    if n == 0u64 { return .None }
-    loop (i: u64 = 0u64) {
-        if i >= n { break .None }
-        if pick(cmds[i].id) == msg {
-            s.selected = i
-            break .None
+/// Fuzzy subsequence match: every query byte appears in text in order (ASCII case-folded).
+pub fn fuzzy_match(query: str, text: str) -> bool {
+    if query.len() == 0u64 { return true }
+    let qi: u64 = 0u64
+    let ti: u64 = 0u64
+    while qi < query.len() && ti < text.len() {
+        let qc = lower_ascii_byte(byte_at(query, qi))
+        let tc = lower_ascii_byte(byte_at(text, ti))
+        if qc == tc {
+            qi += 1u64
         }
-        if confirm(cmds[i].id) == msg {
-            s.selected = i
-            s.last_run = cmds[i].id
-            break .Ran
+        ti += 1u64
+    }
+    qi >= query.len()
+}
+
+/// Fuzzy score: lower is better. None means no match.
+pub fn fuzzy_score(query: str, text: str) -> Option<u64> {
+    if query.len() == 0u64 { return .Some(0u64) }
+    let qi: u64 = 0u64
+    let ti: u64 = 0u64
+    let score: u64 = 0u64
+    let prev_match: bool = false
+    let first_hit: u64 = text.len()
+    while qi < query.len() && ti < text.len() {
+        let qc = lower_ascii_byte(byte_at(query, qi))
+        let tc = lower_ascii_byte(byte_at(text, ti))
+        if qc == tc {
+            if first_hit == text.len() { first_hit = ti }
+            if !prev_match { score += 5u64 }
+            qi += 1u64
+            prev_match = true
+        } else {
+            if prev_match { score += 1u64 }
+            prev_match = false
         }
-        continue(i + 1u64)
+        ti += 1u64
+    }
+    if qi >= query.len() {
+        .Some(score + first_hit)
+    } else {
+        .None
     }
 }
 
-/// Reusable command palette widget that emits events through callbacks.
-pub fn command_palette<Msg>(mut v: ui.View<Msg>, key: str, cmds: [Command], state: PaletteState, theme: ui.tokens.Theme, pick: |u64| -> Msg, confirm: |u64| -> Msg) {
-    if !state.open { return }
-    let bg = v.style(ui.Style { bg: .Some(ui.Color.srgb(24u8, 24u8, 28u8, 1.0)) })
-    let sel_bg = v.style(ui.Style { bg: .Some(ui.Color.srgb(50u8, 50u8, 60u8, 1.0)) })
-    let text_st = v.style(ui.Style {})
-    v.col(key, ui.Box { w: .Fill, h: .Hug, pad: ui.Insets.all(8.0), gap: 4.0, style: bg }) { mut v =>
-        for i in 0..cmds.len() {
-            let cmd = cmds[i]
-            let row_style = if i == state.selected { sel_bg } else { text_st }
-            v.row_ix(i, ui.Box { w: .Fill, h: .Hug, pad: ui.Insets.xy(8.0, 4.0), style: row_style }) { mut v =>
-                v.text("label", cmd.label.clone(), text_st)
-                v.spacer("sp", .Fill, .Hug)
-                v.text("desc", cmd.desc.clone(), text_st)
-                v.on_click(pick(cmd.id))
+/// Returns command indices matching query, ranked by fuzzy score.
+pub fn filter_commands(cmds: Vec<Command>, query: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if query.len() == 0u64 {
+        let i: u64 = 0u64
+        while i < cmds.len() {
+            out.push(i)
+            i += 1u64
+        }
+        return out
+    }
+    let scored: Vec<(u64, u64)> = []
+    let i: u64 = 0u64
+    while i < cmds.len() {
+        let item = cmds[i]
+        let hit = fuzzy_score(query, item.label)
+        if hit is .Some(s) {
+            scored.push((s, i))
+        } else {
+            let detail_hit = fuzzy_score(query, item.detail)
+            if detail_hit is .Some(s2) {
+                scored.push((s2 + 20u64, i))
             }
         }
+        i += 1u64
     }
+    let used: Vec<bool> = []
+    let k: u64 = 0u64
+    while k < scored.len() {
+        used.push(false)
+        k += 1u64
+    }
+    let picked: u64 = 0u64
+    while picked < scored.len() {
+        let best: u64 = 0u64
+        let best_set: bool = false
+        let best_score: u64 = 0u64
+        let m: u64 = 0u64
+        while m < scored.len() {
+            if !used[m] {
+                let s = scored[m].0
+                if !best_set || s < best_score {
+                    best = m
+                    best_score = s
+                    best_set = true
+                }
+            }
+            m += 1u64
+        }
+        if best_set {
+            used[best] = true
+            out.push(scored[best].1)
+            picked += 1u64
+        } else {
+            break
+        }
+    }
+    out
+}
+
+/// Mutable state for the command palette widget.
+pub struct PaletteState {
+    pub query: str = ""
+    pub selected: u64 = 0u64
+    pub open: bool = true
+    pub last_run: str = ""
+}
+
+/// Creates default palette state.
+pub fn PaletteState.new() -> PaletteState {
+    PaletteState {}
+}
+
+/// Reusable command palette widget. Reports events through callbacks like ui.kit widgets.
+pub fn command_palette<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    p: PaletteState,
+    cmds: Vec<Command>,
+    theme: ui.tokens.Theme,
+    on_query: |str| -> Msg,
+    on_pick: |u64| -> Msg,
+) {
+    if !p.open { return }
+    let panel = v.style(ui.Style {
+        pad: ui.Insets.all(10.0)
+        radius: 10.0
+    })
+    let title_style = v.style(ui.Style {
+        pad: ui.Insets.xy(10.0, 6.0)
+        font: ui.Font.aligned(11.0, ui.FACE_MEDIUM, .Left)
+    })
+    let filtered = filter_commands(cmds, p.query)
+    v.col(key, ui.Box { w: .Fill, h: .Hug, style: panel, gap: 4.0 }, |mut v| {
+        v.text("title", "Command Palette", title_style)
+        v.field(
+            "search",
+            "Type a command...",
+            p.query,
+            ui.FieldSpec {},
+            { move text => on_query(text) },
+        )
+        v.scroll("list", ui.Box { w: .Fill, h: .Fixed { pt: 240.0 }, gap: 2.0 }, |mut v| {
+            v.col("items", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }, |mut v| {
+                let i: u64 = 0u64
+                while i < filtered.len() {
+                    let ix = filtered[i]
+                    let cmd = cmds[ix]
+                    let label = cmd.label.clone()
+                    if cmd.detail.len() > 0u64 {
+                        label.push(" · ")
+                        label.push(cmd.detail.clone())
+                    }
+                    let button_style = if i == p.selected {
+                        ui.kit.ButtonStyle { kind: .Primary }
+                    } else {
+                        ui.kit.ButtonStyle {}
+                    }
+                    ui.kit.button(mut v, "run", label, button_style, theme, on_pick(ix))
+                    i += 1u64
+                }
+            })
+        })
+    })
+}
+
+fn f(x: u64) -> u64 {
+    x + 1u64
 }

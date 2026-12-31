@@ -190,7 +190,3 @@ pub fn command_palette<Msg>(
         })
     })
 }
-
-fn f(x: u64) -> u64 {
-    x + 1u64
-}

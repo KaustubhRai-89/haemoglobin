@@ -134,7 +134,6 @@ pub fn downloads_list<Msg>(
                     .Dark,
                     pick_cancel(i),
                 )
-                v.on_click(pick_advance(i))
             }
         }
         let reset_disabled = downloads_list_active_count(state) == 0u32

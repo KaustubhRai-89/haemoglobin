@@ -119,7 +119,7 @@ pub fn downloads_list<Msg>(
                 v.text_box("name", downloads[i].name, .Fixed { pt: 120.0 }, .Hug, name_st)
                 ui.kit.progress_bar(mut v, "bar", item.progress, 140.0, .Dark)
                 let pct_st = v.style(ui.Style {})
-                v.text_box("pct", progress_label(item), .Fixed { pt: 48.0 }, .Hug, pct_st)
+                v.text_box("pct", progress_label(item), .Fixed { pt: 72.0 }, .Hug, pct_st)
                 let button_kind = if item.canceled || is_complete(item) {
                     ui.kit.ButtonKind.Ghost
                 } else {

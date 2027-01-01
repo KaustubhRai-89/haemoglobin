@@ -56,7 +56,7 @@ pub fn sidebar<Msg>(
     pick: |u64| -> Msg,
     toggle: |u64| -> Msg,
 ) {
-    v.col(key, ui.Box { gap: 4.0, w: .Fixed { pt: 160.0 } }) { mut v =>
+    v.col(key, ui.Box { gap: 2.0, w: .Fixed { pt: 180.0 }, pad: ui.Insets.all(8.0) }) { mut v =>
         for section in sections {
             let is_open = state.open.get(section.id) ?? false
             let heading = if is_open { "- ${section.label}" } else { "+ ${section.label}" }
@@ -64,7 +64,7 @@ pub fn sidebar<Msg>(
                 mut v,
                 "${key}.section.${section.id}",
                 heading,
-                ui.kit.ButtonStyle { kind: ui.kit.ButtonKind.Ghost, fill: true },
+                ui.kit.ButtonStyle { kind: ui.kit.ButtonKind.Secondary, size: .Sm, fill: true },
                 .Dark,
                 toggle(section.id),
             )
@@ -74,8 +74,8 @@ pub fn sidebar<Msg>(
                     ui.kit.button(
                         mut v,
                         "${key}.item.${item.id}",
-                        "  ${item.label}",
-                        ui.kit.ButtonStyle { kind },
+                        item.label,
+                        ui.kit.ButtonStyle { kind, fill: true },
                         .Dark,
                         pick(item.id),
                     )

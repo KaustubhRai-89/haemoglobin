@@ -1,14 +1,20 @@
 # haemoglobin
 
+[![check](https://github.com/KaustubhRai-89/haemoglobin/actions/workflows/ci.yml/badge.svg)](https://github.com/KaustubhRai-89/haemoglobin/actions/workflows/ci.yml) ![MIT](https://img.shields.io/badge/license-MIT-blue) ![Windows](https://img.shields.io/badge/tried%20on-Windows-0078d4)
+
 haemoglobin is a widget library for the Blood language.
 It provides UI components built on top of Blood's `ui` package.
+
+## Screenshots
+
+![The widgets, each in its own window](screenshots/widgets.png)
 
 ## Install
 
 Add the following to your `deps` array in `package.blood`:
 
 ```blood
-Dep { name: "haemoglobin", source: .Git { url: "<your repo url>", tag: "v0.1.0" }, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+Dep { name: "haemoglobin", source: .Git { url: "https://github.com/KaustubhRai-89/haemoglobin", tag: "v0.1.0" }, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
 ```
 
 ## Usage

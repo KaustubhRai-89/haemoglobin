@@ -35,10 +35,10 @@ pub fn virtual_list<Msg: Copy>(
     v.on_key(ui.KeyIn.PageUp, ui.Mods {}, move page_up)
     v.on_key(ui.KeyIn.PageDown, ui.Mods {}, move page_down)
     v.scroll(key, ui.Box { h: .Fill }) { mut v =>
-        v.col("items", ui.Box {}) { mut v =>
+        v.col("items", ui.Box { gap: 2.0, pad: ui.Insets.all(8.0) }) { mut v =>
             loop (i: u64 = vr.first) {
                 if i >= vr.end { break }
-                ui.kit.button(mut v, "row_$i", "Row $i", ui.kit.ButtonStyle {}, .Dark, pick(i))
+                ui.kit.button(mut v, "row_$i", "Row $i", ui.kit.ButtonStyle { size: .Sm, fill: true }, .Dark, pick(i))
                 continue(i + 1u64)
             }
         }

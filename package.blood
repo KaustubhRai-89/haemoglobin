@@ -1,7 +1,7 @@
 /// haemoglobin: widgets Blood's ui.kit does not have.
 Package {
     name: "haemoglobin"
-    version: "0.1.0"
+    version: "0.1.1"
     deps: [
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
     ]

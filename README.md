@@ -14,7 +14,7 @@ It provides UI components built on top of Blood's `ui` package.
 Add the following to your `deps` array in `package.blood`:
 
 ```blood
-Dep { name: "haemoglobin", source: .Git { url: "https://github.com/KaustubhRai-89/haemoglobin", tag: "v0.1.0" }, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+Dep { name: "haemoglobin", source: .Git { url: "https://github.com/KaustubhRai-89/haemoglobin", tag: "v0.1.1" }, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
 ```
 
 ## Usage

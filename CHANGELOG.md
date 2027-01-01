@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
+- sidebar and virtual_list: full-width, padded rows.
 - CI check on Windows, issue and PR templates, contributing and security notes.
 - Screenshots in the README.
 

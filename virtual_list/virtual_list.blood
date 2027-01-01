@@ -38,7 +38,7 @@ pub fn virtual_list<Msg: Copy>(
         v.col("items", ui.Box { gap: 2.0, pad: ui.Insets.all(8.0) }) { mut v =>
             loop (i: u64 = vr.first) {
                 if i >= vr.end { break }
-                ui.kit.button(mut v, "row_$i", "Row $i", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, fill: true }, .Dark, pick(i))
+                ui.kit.button(mut v, "row_$i", "Row $i", ui.kit.ButtonStyle { size: .Sm, fill: true }, .Dark, pick(i))
                 continue(i + 1u64)
             }
         }
